@@ -1,0 +1,3 @@
+g++ -std=c++17 -Wall -Wextra src/*.cpp -o interp
+./interp            # REPL
+./interp file.txt   # run a file
