@@ -5,7 +5,7 @@
 enum class TokenType {
     // single and double character symbols
     LeftParen, RightParen, LeftBrace, RightBrace, Semicolon,
-    Plus, Minus, Star, Slash,
+    Plus, Minus, Star, Slash,Percent,
     Bang, BangEqual, Equal, EqualEqual,
     Less, LessEqual, Greater, GreaterEqual,
     // literals

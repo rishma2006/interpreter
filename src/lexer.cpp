@@ -47,6 +47,7 @@ std::vector<Token> tokenize(const std::string& src) {
             case '+': add(T::Plus, 1); break;
             case '-': add(T::Minus, 1); break;
             case '*': add(T::Star, 1); break;
+            case '%': add(T::Percent, 1); break;
             case '/':
                 if (peek(1) == '/') {   // comment: skip to end of line
                     while (i < src.size() && src[i] != '\n') ++i;
