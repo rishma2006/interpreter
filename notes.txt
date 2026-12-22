@@ -1,0 +1,58 @@
+LEXER NOTES (Day 2)
+====================
+
+1. WHERE THE LEXER FITS
+- An interpreter works in steps: Source code -> Lexer -> Parser -> Interpreter.
+- The computer first sees my program as one long string of characters.
+- The lexer (scanner) cuts that string into small meaningful pieces called tokens.
+- All later steps work on tokens, not on raw text.
+
+2. WHAT A LEXER DOES
+- Example: "let a = 5;" becomes 5 tokens: let (keyword), a (name), = (symbol), 5 (number), ; (symbol).
+- Spaces, new lines and comments are thrown away because they do not change the meaning.
+- At the end the lexer adds an End token so the next steps know where the code stops.
+
+3. WHAT IS INSIDE A TOKEN
+- type: what kind of token it is (Let, Number, Plus ...)
+- text: the exact characters from the program
+- line: the line number, used later for error messages
+- In my program output: 1st column = line number, 2nd = token type number, 3rd = text.
+
+4. HOW THE LEXER READS THE CODE
+- It reads one character at a time, left to right.
+- i is like a finger pointing at the current character. line starts at 1.
+- Space or tab: skip. New line: increase line by 1.
+- Symbol like + or ( : add a token and move ahead.
+- Digit: read the whole number. Letter: read the whole word.
+- At the end: add the End token.
+- The lexer only groups characters. It does not check if the grammar is correct. That is the parser's job.
+
+5. PEEK AND LOOKAHEAD
+- peek(0) is the current character, peek(1) is the next one.
+- Looking at the next character without moving is called lookahead.
+- At the end of the text peek returns '\0', so the program never crashes.
+- Example: for "a <= b", at "<" peek(1) is "=", so one LessEqual token is made and we move 2 steps.
+  If the next character is not "=", we make Less and move 1 step.
+
+6. HOW < AND <= ARE TOLD APART (maybeEqual)
+- maybeEqual checks if "=" comes next.
+- "<" -> Less        "<=" -> LessEqual
+- "!" -> Bang        "!=" -> BangEqual
+- "=" -> Equal (assign)   "==" -> EqualEqual (compare)
+
+7. COMMENTS
+- A single "/" is divide. "//" starts a comment.
+- On "/" the lexer peeks at the next character. If it is also "/", it moves to the end of the line and makes no token.
+- Otherwise it makes a Slash (divide) token.
+- "10 / 2" gives 3 tokens. "10 // 2" gives only 10.
+
+8. WORDS, NUMBERS AND STRINGS
+- Words: read letters, digits and _. Look in the keywords table (let, if, while ...). Found = keyword, not found = variable name.
+- Numbers: read all digits. If "." and a digit follow, read the decimals too. 10 and 2.5 are both Number tokens.
+- Strings: start at a " mark and look for the closing " mark. If it is missing, give the error "unterminated string".
+
+9. ERRORS
+- If the lexer sees a character it does not know (like @), it throws an error with the line number.
+
+10. ONE LINE SUMMARY
+- The lexer turns text into tokens, and uses peek to look at the next character to decide between < and <=.
