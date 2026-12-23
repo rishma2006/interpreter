@@ -1,3 +1,4 @@
+#include "ast.h"
 #include "lexer.h"
 #include <fstream>
 #include <iostream>
@@ -15,7 +16,49 @@ static bool run(const std::string& source) {
     }
 }
 
+// ---- Day 4: building trees by hand to test the AST classes ----
+static Token tok(TokenType type, const std::string& text) { return Token{type, text, 1}; }
+static ExprPtr num(double v) { return std::make_unique<Literal>(Value(v)); }
+static ExprPtr var(const std::string& n) {
+    return std::make_unique<Variable>(tok(TokenType::Identifier, n));
+}
+static ExprPtr bin(ExprPtr l, Token op, ExprPtr r) {
+    return std::make_unique<Binary>(std::move(l), std::move(op), std::move(r));
+}
+static ExprPtr un(Token op, ExprPtr r) {
+    return std::make_unique<Unary>(std::move(op), std::move(r));
+}
+static ExprPtr group(ExprPtr e) { return std::make_unique<Grouping>(std::move(e)); }
+
+static void astDemo() {
+    using T = TokenType;
+    // 1 + 2 * 3
+    ExprPtr a = bin(num(1), tok(T::Plus, "+"),
+                    bin(num(2), tok(T::Star, "*"), num(3)));
+    std::cout << "1 + 2 * 3     ->  " << a->toString() << '\n';
+
+    // (1 + 2) * 3
+    ExprPtr b = bin(group(bin(num(1), tok(T::Plus, "+"), num(2))),
+                    tok(T::Star, "*"), num(3));
+    std::cout << "(1 + 2) * 3   ->  " << b->toString() << '\n';
+
+    // -5 + 2
+    ExprPtr c = bin(un(tok(T::Minus, "-"), num(5)), tok(T::Plus, "+"), num(2));
+    std::cout << "-5 + 2        ->  " << c->toString() << '\n';
+
+    // !(a == b)
+    ExprPtr d = un(tok(T::Bang, "!"),
+                   group(bin(var("a"), tok(T::EqualEqual, "=="), var("b"))));
+    std::cout << "!(a == b)     ->  " << d->toString() << '\n';
+
+    // YOUR TURN: build 2 * (3 + 4) the same way and print it.
+}
+
 int main(int argc, char** argv) {
+    if (argc > 1 && std::string(argv[1]) == "--ast-demo") {
+        astDemo();
+        return 0;
+    }
     if (argc > 1) {                       // file mode
         std::ifstream file(argv[1]);
         if (!file) {

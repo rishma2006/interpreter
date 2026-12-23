@@ -1,0 +1,56 @@
+#pragma once
+#include "lexer.h"
+#include <memory>
+#include <string>
+#include <utility>
+#include <variant>
+
+// A value stored in the program: null, number, true/false, or text.
+using Value = std::variant<std::monostate, double, bool, std::string>;
+
+// Base class of every node in the tree.
+struct Expr {
+    virtual ~Expr() = default;
+    // Shows the tree as text, e.g. (+ 1 (* 2 3)). Useful for testing.
+    virtual std::string toString() const = 0;
+};
+using ExprPtr = std::unique_ptr<Expr>;
+
+// A fixed value: 5, "hi", true, null
+struct Literal : Expr {
+    Value value;
+    explicit Literal(Value v) : value(std::move(v)) {}
+    std::string toString() const override;
+};
+
+// A variable name: a
+struct Variable : Expr {
+    Token name;
+    explicit Variable(Token n) : name(std::move(n)) {}
+    std::string toString() const override;
+};
+
+// One operator, one operand: -5, !x
+struct Unary : Expr {
+    Token op;
+    ExprPtr right;
+    Unary(Token o, ExprPtr r) : op(std::move(o)), right(std::move(r)) {}
+    std::string toString() const override;
+};
+
+// Two operands: 1 + 2, a < b
+struct Binary : Expr {
+    ExprPtr left;
+    Token op;
+    ExprPtr right;
+    Binary(ExprPtr l, Token o, ExprPtr r)
+        : left(std::move(l)), op(std::move(o)), right(std::move(r)) {}
+    std::string toString() const override;
+};
+
+// Brackets: (1 + 2)
+struct Grouping : Expr {
+    ExprPtr inner;
+    explicit Grouping(ExprPtr e) : inner(std::move(e)) {}
+    std::string toString() const override;
+};
