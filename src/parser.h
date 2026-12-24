@@ -1,0 +1,35 @@
+#pragma once
+#include "ast.h"
+#include "lexer.h"
+#include <initializer_list>
+#include <string>
+#include <vector>
+
+// Turns a list of tokens into an expression tree (AST).
+// Throws std::runtime_error with a message if the code is not valid.
+class Parser {
+public:
+    explicit Parser(std::vector<Token> tokens) : tokens_(std::move(tokens)) {}
+    ExprPtr parse();
+
+private:
+    // One function per priority level, lowest priority first.
+    ExprPtr expression();
+    ExprPtr term();     // + -
+    ExprPtr factor();   // * / %
+    ExprPtr unary();    // - !
+    ExprPtr primary();  // numbers, strings, names, ( )
+
+    // Helpers to walk through the tokens.
+    const Token& peek() const { return tokens_[current_]; }
+    const Token& previous() const { return tokens_[current_ - 1]; }
+    bool isAtEnd() const { return peek().type == TokenType::End; }
+    bool check(TokenType type) const { return peek().type == type; }
+    const Token& advance();
+    bool match(std::initializer_list<TokenType> types);
+    const Token& consume(TokenType type, const std::string& message);
+    [[noreturn]] void error(const Token& token, const std::string& message) const;
+
+    std::vector<Token> tokens_;
+    std::size_t current_ = 0;
+};
