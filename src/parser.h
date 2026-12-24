@@ -15,6 +15,10 @@ public:
 private:
     // One function per priority level, lowest priority first.
     ExprPtr expression();
+    ExprPtr logicOr();    // or
+    ExprPtr logicAnd();   // and
+    ExprPtr equality();   // == !=
+    ExprPtr comparison(); // < <= > >=
     ExprPtr term();     // + -
     ExprPtr factor();   // * / %
     ExprPtr unary();    // - !

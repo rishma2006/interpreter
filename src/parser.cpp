@@ -38,7 +38,53 @@ ExprPtr Parser::parse() {
 }
 
 // expression -> term
-ExprPtr Parser::expression() { return term(); }
+// expression -> or
+ExprPtr Parser::expression() { return logicOr(); }
+
+// or -> and ( "or" and )*
+ExprPtr Parser::logicOr() {
+    ExprPtr left = logicAnd();
+    while (match({TokenType::Or})) {
+        Token op = previous();
+        ExprPtr right = logicAnd();
+        left = std::make_unique<Binary>(std::move(left), op, std::move(right));
+    }
+    return left;
+}
+
+// and -> equality ( "and" equality )*
+ExprPtr Parser::logicAnd() {
+    ExprPtr left = equality();
+    while (match({TokenType::And})) {
+        Token op = previous();
+        ExprPtr right = equality();
+        left = std::make_unique<Binary>(std::move(left), op, std::move(right));
+    }
+    return left;
+}
+
+// equality -> comparison ( ( "==" | "!=" ) comparison )*
+ExprPtr Parser::equality() {
+    ExprPtr left = comparison();
+    while (match({TokenType::EqualEqual, TokenType::BangEqual})) {
+        Token op = previous();
+        ExprPtr right = comparison();
+        left = std::make_unique<Binary>(std::move(left), op, std::move(right));
+    }
+    return left;
+}
+
+// comparison -> term ( ( "<" | "<=" | ">" | ">=" ) term )*
+ExprPtr Parser::comparison() {
+    ExprPtr left = term();
+    while (match({TokenType::Less, TokenType::LessEqual,
+                  TokenType::Greater, TokenType::GreaterEqual})) {
+        Token op = previous();
+        ExprPtr right = term();
+        left = std::make_unique<Binary>(std::move(left), op, std::move(right));
+    }
+    return left;
+}
 
 // term -> factor ( ( "+" | "-" ) factor )*
 ExprPtr Parser::term() {
@@ -51,11 +97,10 @@ ExprPtr Parser::term() {
     return left;
 }
 
-// factor -> unary ( ( "*" | "/" ) unary )*
-// TODO (your task): add "%" here.
+// factor -> unary ( ( "*" | "/" | "%" ) unary )*
 ExprPtr Parser::factor() {
     ExprPtr left = unary();
-    while (match({TokenType::Star, TokenType::Slash,TokenType::Percent})) {
+    while (match({TokenType::Star, TokenType::Slash, TokenType::Percent})) {
         Token op = previous();
         ExprPtr right = unary();
         left = std::make_unique<Binary>(std::move(left), op, std::move(right));
