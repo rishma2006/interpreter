@@ -1,6 +1,7 @@
 #include "interpreter.h"
 #include <cmath>
 #include <iomanip>
+#include <iostream>
 #include <sstream>
 
 void Interpreter::fail(const Token& token, const std::string& message) {
@@ -25,14 +26,36 @@ std::string Interpreter::stringify(const Value& value) {
     return std::get<std::string>(value);
 }
 
+void Interpreter::interpret(const std::vector<StmtPtr>& program) {
+    for (const StmtPtr& stmt : program) execute(*stmt);
+}
+
+// Does what one statement says.
+void Interpreter::execute(const Stmt& stmt) {
+    if (auto* s = dynamic_cast<const PrintStmt*>(&stmt)) {
+        std::cout << stringify(evaluate(*s->expr)) << '\n';
+    } else if (auto* s = dynamic_cast<const LetStmt*>(&stmt)) {
+        Value value;                                   // starts as null
+        if (s->initializer) value = evaluate(*s->initializer);
+        environment_.define(s->name.text, value);
+    } else if (auto* s = dynamic_cast<const ExprStmt*>(&stmt)) {
+        Value value = evaluate(*s->expr);
+        if (echoExpressions) std::cout << stringify(value) << '\n';
+    }
+}
+
 // Looks at which kind of node this is and handles it.
 Value Interpreter::evaluate(const Expr& expr) {
     if (auto* node = dynamic_cast<const Literal*>(&expr)) return node->value;
     if (auto* node = dynamic_cast<const Grouping*>(&expr)) return evaluate(*node->inner);
     if (auto* node = dynamic_cast<const Unary*>(&expr)) return evalUnary(*node);
     if (auto* node = dynamic_cast<const Binary*>(&expr)) return evalBinary(*node);
-    if (auto* node = dynamic_cast<const Variable*>(&expr))
-        fail(node->name, "Undefined variable '" + node->name.text + "'.");  // variables come later
+    if (auto* node = dynamic_cast<const Variable*>(&expr)) return environment_.get(node->name);
+    if (auto* node = dynamic_cast<const Assign*>(&expr)) {
+        Value value = evaluate(*node->value);
+        environment_.assign(node->name, value);
+        return value;
+    }
     throw RuntimeError("Unknown expression.");
 }
 

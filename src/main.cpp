@@ -5,7 +5,7 @@
 #include <iostream>
 #include <sstream>
 
-// Runs one piece of source code: tokenize -> parse -> evaluate -> print.
+// Runs a piece of source code: tokenize -> parse -> run every statement.
 static bool run(const std::string& source, Interpreter& interpreter,
                 bool showTokens, bool showTree) {
     try {
@@ -16,11 +16,11 @@ static bool run(const std::string& source, Interpreter& interpreter,
         if (tokens.size() == 1) return true;          // empty input
 
         Parser parser(tokens);
-        ExprPtr tree = parser.parse();
-        if (showTree) std::cout << tree->toString() << '\n';
+        std::vector<StmtPtr> program = parser.parseProgram();   // nothing runs if this fails
+        if (showTree)
+            for (const StmtPtr& stmt : program) std::cout << stmt->toString() << '\n';
 
-        Value result = interpreter.evaluate(*tree);
-        std::cout << Interpreter::stringify(result) << '\n';
+        interpreter.interpret(program);
         return true;
     } catch (const RuntimeError& e) {
         std::cerr << "Runtime error, " << e.what() << '\n';
@@ -51,7 +51,14 @@ int main(int argc, char** argv) {
         buffer << file.rdbuf();
         return run(buffer.str(), interpreter, showTokens, showTree) ? 0 : 1;
     }
-    std::string line;                     // REPL
-    while (std::cout << "> " && std::getline(std::cin, line))
+
+    interpreter.echoExpressions = true;   // REPL shows the value of "1 + 2"
+    std::string line;
+    while (std::cout << "> " && std::getline(std::cin, line)) {
+        // In the REPL you may leave out the last ";"
+        std::size_t last = line.find_last_not_of(" \t\r");
+        if (last != std::string::npos && line[last] != ';' && line[last] != '}')
+            line += ';';
         run(line, interpreter, showTokens, showTree);
+    }
 }

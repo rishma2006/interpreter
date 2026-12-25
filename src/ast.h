@@ -54,3 +54,40 @@ struct Grouping : Expr {
     explicit Grouping(ExprPtr e) : inner(std::move(e)) {}
     std::string toString() const override;
 };
+
+// Assignment: a = 5
+struct Assign : Expr {
+    Token name;
+    ExprPtr value;
+    Assign(Token n, ExprPtr v) : name(std::move(n)), value(std::move(v)) {}
+    std::string toString() const override;
+};
+
+// ---------- Statements: things that DO something ----------
+struct Stmt {
+    virtual ~Stmt() = default;
+    virtual std::string toString() const = 0;
+};
+using StmtPtr = std::unique_ptr<Stmt>;
+
+// An expression used as a statement:  a = a + 1;
+struct ExprStmt : Stmt {
+    ExprPtr expr;
+    explicit ExprStmt(ExprPtr e) : expr(std::move(e)) {}
+    std::string toString() const override;
+};
+
+// print a + 2;
+struct PrintStmt : Stmt {
+    ExprPtr expr;
+    explicit PrintStmt(ExprPtr e) : expr(std::move(e)) {}
+    std::string toString() const override;
+};
+
+// let a = 5;   (initializer is null for "let a;")
+struct LetStmt : Stmt {
+    Token name;
+    ExprPtr initializer;
+    LetStmt(Token n, ExprPtr init) : name(std::move(n)), initializer(std::move(init)) {}
+    std::string toString() const override;
+};

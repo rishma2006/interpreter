@@ -25,3 +25,15 @@ std::string Binary::toString() const {
 std::string Grouping::toString() const {
     return "(group " + inner->toString() + ")";
 }
+
+std::string Assign::toString() const {
+    return "(= " + name.text + " " + value->toString() + ")";
+}
+
+std::string ExprStmt::toString() const { return "(expr " + expr->toString() + ")"; }
+
+std::string PrintStmt::toString() const { return "(print " + expr->toString() + ")"; }
+
+std::string LetStmt::toString() const {
+    return "(let " + name.text + " " + (initializer ? initializer->toString() : "null") + ")";
+}

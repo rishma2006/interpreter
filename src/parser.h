@@ -10,11 +10,17 @@
 class Parser {
 public:
     explicit Parser(std::vector<Token> tokens) : tokens_(std::move(tokens)) {}
-    ExprPtr parse();
+    // Reads the whole program: a list of statements.
+    std::vector<StmtPtr> parseProgram();
 
 private:
-    // One function per priority level, lowest priority first.
+    // Statements.
+    StmtPtr declaration();   // let ...;  or a statement
+    StmtPtr statement();     // print ...;  or  expression;
+
+    // Expressions: one function per priority level, lowest priority first.
     ExprPtr expression();
+    ExprPtr assignment();  // a = value
     ExprPtr logicOr();    // or
     ExprPtr logicAnd();   // and
     ExprPtr equality();   // == !=

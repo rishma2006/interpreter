@@ -31,15 +31,52 @@ void Parser::error(const Token& token, const std::string& message) const {
 
 // ---------- grammar ----------
 
-ExprPtr Parser::parse() {
-    ExprPtr expr = expression();
-    if (!isAtEnd()) error(peek(), "Unexpected token.");
-    return expr;
+// program -> declaration* End
+std::vector<StmtPtr> Parser::parseProgram() {
+    std::vector<StmtPtr> program;
+    while (!isAtEnd()) program.push_back(declaration());
+    return program;
 }
 
-// expression -> term
-// expression -> or
-ExprPtr Parser::expression() { return logicOr(); }
+// declaration -> "let" NAME ( "=" expression )? ";" | statement
+StmtPtr Parser::declaration() {
+    if (match({TokenType::Let})) {
+        Token name = consume(TokenType::Identifier, "Expect variable name.");
+        ExprPtr initializer;                       // stays null for "let a;"
+        if (match({TokenType::Equal})) initializer = expression();
+        consume(TokenType::Semicolon, "Expect ';' after variable declaration.");
+        return std::make_unique<LetStmt>(name, std::move(initializer));
+    }
+    return statement();
+}
+
+// statement -> "print" expression ";" | expression ";"
+StmtPtr Parser::statement() {
+    if (match({TokenType::Print})) {
+        ExprPtr value = expression();
+        consume(TokenType::Semicolon, "Expect ';' after value.");
+        return std::make_unique<PrintStmt>(std::move(value));
+    }
+    ExprPtr expr = expression();
+    consume(TokenType::Semicolon, "Expect ';' after expression.");
+    return std::make_unique<ExprStmt>(std::move(expr));
+}
+
+// expression -> assignment
+ExprPtr Parser::expression() { return assignment(); }
+
+// assignment -> NAME "=" assignment | or
+ExprPtr Parser::assignment() {
+    ExprPtr expr = logicOr();
+    if (match({TokenType::Equal})) {
+        Token equals = previous();
+        ExprPtr value = assignment();              // a = b = 3 works (right to left)
+        if (auto* variable = dynamic_cast<Variable*>(expr.get()))
+            return std::make_unique<Assign>(variable->name, std::move(value));
+        error(equals, "Invalid assignment target.");
+    }
+    return expr;
+}
 
 // or -> and ( "or" and )*
 ExprPtr Parser::logicOr() {
