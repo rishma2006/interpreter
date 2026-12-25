@@ -1,0 +1,105 @@
+#include "interpreter.h"
+#include <cmath>
+#include <iomanip>
+#include <sstream>
+
+void Interpreter::fail(const Token& token, const std::string& message) {
+    throw RuntimeError("line " + std::to_string(token.line) + ": " + message);
+}
+
+// Only null and false count as "false". Everything else counts as "true".
+bool Interpreter::isTruthy(const Value& value) {
+    if (std::holds_alternative<std::monostate>(value)) return false;
+    if (const bool* b = std::get_if<bool>(&value)) return *b;
+    return true;
+}
+
+std::string Interpreter::stringify(const Value& value) {
+    if (std::holds_alternative<std::monostate>(value)) return "null";
+    if (const bool* b = std::get_if<bool>(&value)) return *b ? "true" : "false";
+    if (const double* n = std::get_if<double>(&value)) {
+        std::ostringstream out;
+        out << std::setprecision(15) << *n;   // 7 not 7.000000, 0.3 not 0.30000000000000004
+        return out.str();
+    }
+    return std::get<std::string>(value);
+}
+
+// Looks at which kind of node this is and handles it.
+Value Interpreter::evaluate(const Expr& expr) {
+    if (auto* node = dynamic_cast<const Literal*>(&expr)) return node->value;
+    if (auto* node = dynamic_cast<const Grouping*>(&expr)) return evaluate(*node->inner);
+    if (auto* node = dynamic_cast<const Unary*>(&expr)) return evalUnary(*node);
+    if (auto* node = dynamic_cast<const Binary*>(&expr)) return evalBinary(*node);
+    if (auto* node = dynamic_cast<const Variable*>(&expr))
+        fail(node->name, "Undefined variable '" + node->name.text + "'.");  // variables come later
+    throw RuntimeError("Unknown expression.");
+}
+
+Value Interpreter::evalUnary(const Unary& expr) {
+    Value right = evaluate(*expr.right);       // first work out the inside
+    if (expr.op.type == TokenType::Minus) {
+        if (const double* n = std::get_if<double>(&right)) return -*n;
+        fail(expr.op, "Operand must be a number.");
+    }
+    return !isTruthy(right);                   // "!"
+}
+
+Value Interpreter::evalBinary(const Binary& expr) {
+    const TokenType type = expr.op.type;
+
+    // "and" / "or" may skip the right side, so handle them first.
+    if (type == TokenType::Or) {
+        Value left = evaluate(*expr.left);
+        return isTruthy(left) ? left : evaluate(*expr.right);
+    }
+    if (type == TokenType::And) {
+        Value left = evaluate(*expr.left);
+        return !isTruthy(left) ? left : evaluate(*expr.right);
+    }
+
+    Value left = evaluate(*expr.left);
+    Value right = evaluate(*expr.right);
+    const double* l = std::get_if<double>(&left);    // null if left is not a number
+    const double* r = std::get_if<double>(&right);
+    const bool numbers = l && r;
+
+    switch (type) {
+        case TokenType::EqualEqual: return left == right;
+        case TokenType::BangEqual:  return left != right;
+        case TokenType::Plus:
+            if (numbers) return *l + *r;
+            if (std::holds_alternative<std::string>(left) &&
+                std::holds_alternative<std::string>(right))
+                return std::get<std::string>(left) + std::get<std::string>(right);
+            fail(expr.op, "Operands must be two numbers or two strings.");
+        case TokenType::Minus:
+            if (!numbers) fail(expr.op, "Operands must be numbers.");
+            return *l - *r;
+        case TokenType::Star:
+            if (!numbers) fail(expr.op, "Operands must be numbers.");
+            return *l * *r;
+        case TokenType::Slash:
+            if (!numbers) fail(expr.op, "Operands must be numbers.");
+            if (*r == 0) fail(expr.op, "Division by zero.");
+            return *l / *r;
+        case TokenType::Percent:
+            if (!numbers) fail(expr.op, "Operands must be numbers.");
+            if (*r == 0) fail(expr.op, "Modulo by zero.");
+            return std::fmod(*l, *r);
+        case TokenType::Greater:
+            if (!numbers) fail(expr.op, "Operands must be numbers.");
+            return *l > *r;
+        case TokenType::GreaterEqual:
+            if (!numbers) fail(expr.op, "Operands must be numbers.");
+            return *l >= *r;
+        case TokenType::Less:
+            if (!numbers) fail(expr.op, "Operands must be numbers.");
+            return *l < *r;
+        case TokenType::LessEqual:
+            if (!numbers) fail(expr.op, "Operands must be numbers.");
+            return *l <= *r;
+        default: break;
+    }
+    fail(expr.op, "Unknown operator.");
+}
