@@ -109,3 +109,11 @@ struct IfStmt : Stmt {
         : condition(std::move(c)), thenBranch(std::move(t)), elseBranch(std::move(e)) {}
     std::string toString() const override;
 };
+
+// while (condition) body
+struct WhileStmt : Stmt {
+    ExprPtr condition;
+    StmtPtr body;
+    WhileStmt(ExprPtr c, StmtPtr b) : condition(std::move(c)), body(std::move(b)) {}
+    std::string toString() const override;
+};

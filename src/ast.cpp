@@ -49,3 +49,7 @@ std::string IfStmt::toString() const {
     if (elseBranch) text += " " + elseBranch->toString();
     return text + ")";
 }
+
+std::string WhileStmt::toString() const {
+    return "(while " + condition->toString() + " " + body->toString() + ")";
+}

@@ -50,8 +50,9 @@ StmtPtr Parser::declaration() {
     return statement();
 }
 
-// statement -> print | if | block | expression ";"
+// statement -> print | if | while | block | expression ";"
 StmtPtr Parser::statement() {
+    if (match({TokenType::While})) return whileStatement();
     if (match({TokenType::If})) return ifStatement();
     if (match({TokenType::LeftBrace})) return std::make_unique<BlockStmt>(block());
     if (match({TokenType::Print})) {
@@ -74,6 +75,15 @@ StmtPtr Parser::ifStatement() {
     if (match({TokenType::Else})) elseBranch = statement();
     return std::make_unique<IfStmt>(std::move(condition), std::move(thenBranch),
                                     std::move(elseBranch));
+}
+
+// whileStmt -> "while" "(" expression ")" statement
+StmtPtr Parser::whileStatement() {
+    consume(TokenType::LeftParen, "Expect '(' after 'while'.");
+    ExprPtr condition = expression();
+    consume(TokenType::RightParen, "Expect ')' after condition.");
+    StmtPtr body = statement();
+    return std::make_unique<WhileStmt>(std::move(condition), std::move(body));
 }
 
 // block -> "{" declaration* "}"      (the "{" is already eaten)

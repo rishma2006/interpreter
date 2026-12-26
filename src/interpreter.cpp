@@ -27,7 +27,14 @@ std::string Interpreter::stringify(const Value& value) {
 }
 
 void Interpreter::interpret(const std::vector<StmtPtr>& program) {
-    for (const StmtPtr& stmt : program) execute(*stmt);
+    for (const StmtPtr& stmt : program) {
+        // REPL only: a top-level expression like "1 + 2" shows its value.
+        auto* exprStmt = dynamic_cast<const ExprStmt*>(stmt.get());
+        if (echoExpressions && exprStmt)
+            std::cout << stringify(evaluate(*exprStmt->expr)) << '\n';
+        else
+            execute(*stmt);
+    }
 }
 
 // Does what one statement says.
@@ -44,9 +51,11 @@ void Interpreter::execute(const Stmt& stmt) {
     } else if (auto* s = dynamic_cast<const IfStmt*>(&stmt)) {
         if (isTruthy(evaluate(*s->condition))) execute(*s->thenBranch);
         else if (s->elseBranch) execute(*s->elseBranch);
+    } else if (auto* s = dynamic_cast<const WhileStmt*>(&stmt)) {
+        // Check the condition again before every round.
+        while (isTruthy(evaluate(*s->condition))) execute(*s->body);
     } else if (auto* s = dynamic_cast<const ExprStmt*>(&stmt)) {
-        Value value = evaluate(*s->expr);
-        if (echoExpressions) std::cout << stringify(value) << '\n';
+        evaluate(*s->expr);
     }
 }
 

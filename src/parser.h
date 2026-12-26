@@ -18,6 +18,7 @@ private:
     StmtPtr declaration();   // let ...;  or a statement
     StmtPtr statement();     // print, if, { block }, or  expression;
     StmtPtr ifStatement();   // if ( ... ) ... else ...
+    StmtPtr whileStatement(); // while ( ... ) ...
     std::vector<StmtPtr> block();   // the statements inside { }
 
     // Expressions: one function per priority level, lowest priority first.
