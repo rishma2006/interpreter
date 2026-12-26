@@ -51,5 +51,11 @@ std::string IfStmt::toString() const {
 }
 
 std::string WhileStmt::toString() const {
-    return "(while " + condition->toString() + " " + body->toString() + ")";
+    std::string text = "(while " + condition->toString() + " " + body->toString();
+    if (increment) text += " " + increment->toString();
+    return text + ")";
 }
+
+std::string BreakStmt::toString() const { return "(break)"; }
+
+std::string ContinueStmt::toString() const { return "(continue)"; }

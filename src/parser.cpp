@@ -52,7 +52,20 @@ StmtPtr Parser::declaration() {
 
 // statement -> print | if | while | block | expression ";"
 StmtPtr Parser::statement() {
+    if (match({TokenType::For})) return forStatement();
     if (match({TokenType::While})) return whileStatement();
+    if (match({TokenType::Break})) {
+        Token keyword = previous();
+        if (loopDepth_ == 0) error(keyword, "Can't use 'break' outside of a loop.");
+        consume(TokenType::Semicolon, "Expect ';' after 'break'.");
+        return std::make_unique<BreakStmt>();
+    }
+    if (match({TokenType::Continue})) {
+        Token keyword = previous();
+        if (loopDepth_ == 0) error(keyword, "Can't use 'continue' outside of a loop.");
+        consume(TokenType::Semicolon, "Expect ';' after 'continue'.");
+        return std::make_unique<ContinueStmt>();
+    }
     if (match({TokenType::If})) return ifStatement();
     if (match({TokenType::LeftBrace})) return std::make_unique<BlockStmt>(block());
     if (match({TokenType::Print})) {
@@ -60,6 +73,11 @@ StmtPtr Parser::statement() {
         consume(TokenType::Semicolon, "Expect ';' after value.");
         return std::make_unique<PrintStmt>(std::move(value));
     }
+    return expressionStatement();
+}
+
+// expressionStatement -> expression ";"
+StmtPtr Parser::expressionStatement() {
     ExprPtr expr = expression();
     consume(TokenType::Semicolon, "Expect ';' after expression.");
     return std::make_unique<ExprStmt>(std::move(expr));
@@ -82,8 +100,50 @@ StmtPtr Parser::whileStatement() {
     consume(TokenType::LeftParen, "Expect '(' after 'while'.");
     ExprPtr condition = expression();
     consume(TokenType::RightParen, "Expect ')' after condition.");
+    ++loopDepth_;
     StmtPtr body = statement();
+    --loopDepth_;
     return std::make_unique<WhileStmt>(std::move(condition), std::move(body));
+}
+
+// forStmt -> "for" "(" ( declaration | expressionStatement | ";" )
+//                      expression? ";" expression? ")" statement
+// A for loop is turned into a while loop:
+//   for (init; cond; inc) body   ==>   { init;  while (cond) body, then inc }
+StmtPtr Parser::forStatement() {
+    consume(TokenType::LeftParen, "Expect '(' after 'for'.");
+
+    StmtPtr initializer;                       // part 1: runs once
+    if (match({TokenType::Semicolon})) {
+        // no initializer
+    } else if (check(TokenType::Let)) {
+        initializer = declaration();           // let i = 0;
+    } else {
+        initializer = expressionStatement();   // i = 0;
+    }
+
+    ExprPtr condition;                         // part 2: checked before every round
+    if (!check(TokenType::Semicolon)) condition = expression();
+    consume(TokenType::Semicolon, "Expect ';' after loop condition.");
+
+    ExprPtr increment;                         // part 3: runs after every round
+    if (!check(TokenType::RightParen)) increment = expression();
+    consume(TokenType::RightParen, "Expect ')' after for clauses.");
+
+    ++loopDepth_;
+    StmtPtr body = statement();
+    --loopDepth_;
+
+    if (!condition) condition = std::make_unique<Literal>(Value(true));   // for (;;) never ends by itself
+    StmtPtr loop = std::make_unique<WhileStmt>(std::move(condition), std::move(body),
+                                               std::move(increment));
+    if (!initializer) return loop;
+
+    // Wrap in a block so "i" only exists inside the loop.
+    std::vector<StmtPtr> statements;
+    statements.push_back(std::move(initializer));
+    statements.push_back(std::move(loop));
+    return std::make_unique<BlockStmt>(std::move(statements));
 }
 
 // block -> "{" declaration* "}"      (the "{" is already eaten)

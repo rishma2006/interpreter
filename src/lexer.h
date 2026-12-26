@@ -5,13 +5,14 @@
 enum class TokenType {
     // single and double character symbols
     LeftParen, RightParen, LeftBrace, RightBrace, Semicolon,
-    Plus, Minus, Star, Slash,Percent,
+    Plus, Minus, Star, Slash, Percent,
     Bang, BangEqual, Equal, EqualEqual,
     Less, LessEqual, Greater, GreaterEqual,
     // literals
     Identifier, Number, String,
     // keywords
     Let, If, Else, While, Print, True, False, Null, And, Or,
+    For, Break, Continue,
     End
 };
 

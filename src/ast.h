@@ -111,9 +111,23 @@ struct IfStmt : Stmt {
 };
 
 // while (condition) body
+// "increment" is only used by for loops: it runs after every round,
+// even when the body ends with "continue".
 struct WhileStmt : Stmt {
     ExprPtr condition;
     StmtPtr body;
-    WhileStmt(ExprPtr c, StmtPtr b) : condition(std::move(c)), body(std::move(b)) {}
+    ExprPtr increment;   // may be null
+    WhileStmt(ExprPtr c, StmtPtr b, ExprPtr inc = nullptr)
+        : condition(std::move(c)), body(std::move(b)), increment(std::move(inc)) {}
+    std::string toString() const override;
+};
+
+// break;     leave the loop now
+struct BreakStmt : Stmt {
+    std::string toString() const override;
+};
+
+// continue;  jump to the next round of the loop
+struct ContinueStmt : Stmt {
     std::string toString() const override;
 };

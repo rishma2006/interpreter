@@ -11,7 +11,8 @@ std::vector<Token> tokenize(const std::string& src) {
     static const std::unordered_map<std::string, T> keywords = {
         {"let", T::Let}, {"if", T::If}, {"else", T::Else}, {"while", T::While},
         {"print", T::Print}, {"true", T::True}, {"false", T::False},
-        {"null", T::Null}, {"and", T::And}, {"or", T::Or}};
+        {"null", T::Null}, {"and", T::And}, {"or", T::Or},
+        {"for", T::For}, {"break", T::Break}, {"continue", T::Continue}};
 
     std::vector<Token> tokens;
     std::size_t i = 0;

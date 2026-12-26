@@ -53,7 +53,20 @@ void Interpreter::execute(const Stmt& stmt) {
         else if (s->elseBranch) execute(*s->elseBranch);
     } else if (auto* s = dynamic_cast<const WhileStmt*>(&stmt)) {
         // Check the condition again before every round.
-        while (isTruthy(evaluate(*s->condition))) execute(*s->body);
+        while (isTruthy(evaluate(*s->condition))) {
+            try {
+                execute(*s->body);
+            } catch (const BreakSignal&) {
+                break;                                  // leave the loop
+            } catch (const ContinueSignal&) {
+                // skip the rest of the body, go on with the next round
+            }
+            if (s->increment) evaluate(*s->increment);  // for loops: i = i + 1
+        }
+    } else if (dynamic_cast<const BreakStmt*>(&stmt)) {
+        throw BreakSignal{};
+    } else if (dynamic_cast<const ContinueStmt*>(&stmt)) {
+        throw ContinueSignal{};
     } else if (auto* s = dynamic_cast<const ExprStmt*>(&stmt)) {
         evaluate(*s->expr);
     }

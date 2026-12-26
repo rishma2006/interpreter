@@ -19,6 +19,8 @@ private:
     StmtPtr statement();     // print, if, { block }, or  expression;
     StmtPtr ifStatement();   // if ( ... ) ... else ...
     StmtPtr whileStatement(); // while ( ... ) ...
+    StmtPtr forStatement();   // for ( ...; ...; ... ) ...
+    StmtPtr expressionStatement();  // expression ;
     std::vector<StmtPtr> block();   // the statements inside { }
 
     // Expressions: one function per priority level, lowest priority first.
@@ -45,4 +47,5 @@ private:
 
     std::vector<Token> tokens_;
     std::size_t current_ = 0;
+    int loopDepth_ = 0;   // how many loops we are inside (break/continue need >= 1)
 };

@@ -5,6 +5,10 @@
 #include <string>
 #include <vector>
 
+// Used to jump out of / skip a round of a loop. Caught by the loop in execute().
+struct BreakSignal {};
+struct ContinueSignal {};
+
 // Runs statements and works out the value of expressions.
 class Interpreter {
 public:
