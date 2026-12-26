@@ -53,12 +53,22 @@ int main(int argc, char** argv) {
     }
 
     interpreter.echoExpressions = true;   // REPL shows the value of "1 + 2"
-    std::string line;
-    while (std::cout << "> " && std::getline(std::cin, line)) {
+    std::string buffer, line;
+    int depth = 0;                        // how many "{" are still open
+    while (std::cout << (depth > 0 ? "... " : "> ") && std::getline(std::cin, line)) {
+        for (char c : line) {
+            if (c == '{') ++depth;
+            else if (c == '}') --depth;
+        }
+        buffer += line + "\n";
+        if (depth > 0) continue;          // block not finished: keep reading lines
+        depth = 0;
+
         // In the REPL you may leave out the last ";"
-        std::size_t last = line.find_last_not_of(" \t\r");
-        if (last != std::string::npos && line[last] != ';' && line[last] != '}')
-            line += ';';
-        run(line, interpreter, showTokens, showTree);
+        std::size_t last = buffer.find_last_not_of(" \t\r\n");
+        if (last != std::string::npos && buffer[last] != ';' && buffer[last] != '}')
+            buffer.insert(last + 1, ";");
+        run(buffer, interpreter, showTokens, showTree);
+        buffer.clear();
     }
 }

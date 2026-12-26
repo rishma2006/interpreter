@@ -50,8 +50,10 @@ StmtPtr Parser::declaration() {
     return statement();
 }
 
-// statement -> "print" expression ";" | expression ";"
+// statement -> print | if | block | expression ";"
 StmtPtr Parser::statement() {
+    if (match({TokenType::If})) return ifStatement();
+    if (match({TokenType::LeftBrace})) return std::make_unique<BlockStmt>(block());
     if (match({TokenType::Print})) {
         ExprPtr value = expression();
         consume(TokenType::Semicolon, "Expect ';' after value.");
@@ -60,6 +62,26 @@ StmtPtr Parser::statement() {
     ExprPtr expr = expression();
     consume(TokenType::Semicolon, "Expect ';' after expression.");
     return std::make_unique<ExprStmt>(std::move(expr));
+}
+
+// ifStmt -> "if" "(" expression ")" statement ( "else" statement )?
+StmtPtr Parser::ifStatement() {
+    consume(TokenType::LeftParen, "Expect '(' after 'if'.");
+    ExprPtr condition = expression();
+    consume(TokenType::RightParen, "Expect ')' after condition.");
+    StmtPtr thenBranch = statement();
+    StmtPtr elseBranch;                            // stays null when there is no else
+    if (match({TokenType::Else})) elseBranch = statement();
+    return std::make_unique<IfStmt>(std::move(condition), std::move(thenBranch),
+                                    std::move(elseBranch));
+}
+
+// block -> "{" declaration* "}"      (the "{" is already eaten)
+std::vector<StmtPtr> Parser::block() {
+    std::vector<StmtPtr> statements;
+    while (!check(TokenType::RightBrace) && !isAtEnd()) statements.push_back(declaration());
+    consume(TokenType::RightBrace, "Expect '}' after block.");
+    return statements;
 }
 
 // expression -> assignment

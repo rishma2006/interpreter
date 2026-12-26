@@ -1,6 +1,7 @@
 #pragma once
 #include "ast.h"
 #include "environment.h"
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -18,6 +19,7 @@ private:
     Value evalUnary(const Unary& expr);
     Value evalBinary(const Binary& expr);
     static bool isTruthy(const Value& value);
-    Environment environment_;
+    void executeBlock(const std::vector<StmtPtr>& statements, std::shared_ptr<Environment> env);
+    std::shared_ptr<Environment> environment_ = std::make_shared<Environment>();  // current scope
     [[noreturn]] static void fail(const Token& token, const std::string& message);
 };

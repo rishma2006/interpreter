@@ -37,3 +37,15 @@ std::string PrintStmt::toString() const { return "(print " + expr->toString() + 
 std::string LetStmt::toString() const {
     return "(let " + name.text + " " + (initializer ? initializer->toString() : "null") + ")";
 }
+
+std::string BlockStmt::toString() const {
+    std::string text = "(block";
+    for (const StmtPtr& stmt : statements) text += " " + stmt->toString();
+    return text + ")";
+}
+
+std::string IfStmt::toString() const {
+    std::string text = "(if " + condition->toString() + " " + thenBranch->toString();
+    if (elseBranch) text += " " + elseBranch->toString();
+    return text + ")";
+}

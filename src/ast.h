@@ -4,6 +4,7 @@
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 // A value stored in the program: null, number, true/false, or text.
 using Value = std::variant<std::monostate, double, bool, std::string>;
@@ -89,5 +90,22 @@ struct LetStmt : Stmt {
     Token name;
     ExprPtr initializer;
     LetStmt(Token n, ExprPtr init) : name(std::move(n)), initializer(std::move(init)) {}
+    std::string toString() const override;
+};
+
+// { ... }  a group of statements with its own variables
+struct BlockStmt : Stmt {
+    std::vector<StmtPtr> statements;
+    explicit BlockStmt(std::vector<StmtPtr> s) : statements(std::move(s)) {}
+    std::string toString() const override;
+};
+
+// if (condition) thenBranch else elseBranch   (elseBranch may be null)
+struct IfStmt : Stmt {
+    ExprPtr condition;
+    StmtPtr thenBranch;
+    StmtPtr elseBranch;
+    IfStmt(ExprPtr c, StmtPtr t, StmtPtr e)
+        : condition(std::move(c)), thenBranch(std::move(t)), elseBranch(std::move(e)) {}
     std::string toString() const override;
 };

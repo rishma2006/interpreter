@@ -37,11 +37,30 @@ void Interpreter::execute(const Stmt& stmt) {
     } else if (auto* s = dynamic_cast<const LetStmt*>(&stmt)) {
         Value value;                                   // starts as null
         if (s->initializer) value = evaluate(*s->initializer);
-        environment_.define(s->name.text, value);
+        environment_->define(s->name.text, value);
+    } else if (auto* s = dynamic_cast<const BlockStmt*>(&stmt)) {
+        // A block gets a NEW scope whose parent is the current scope.
+        executeBlock(s->statements, std::make_shared<Environment>(environment_));
+    } else if (auto* s = dynamic_cast<const IfStmt*>(&stmt)) {
+        if (isTruthy(evaluate(*s->condition))) execute(*s->thenBranch);
+        else if (s->elseBranch) execute(*s->elseBranch);
     } else if (auto* s = dynamic_cast<const ExprStmt*>(&stmt)) {
         Value value = evaluate(*s->expr);
         if (echoExpressions) std::cout << stringify(value) << '\n';
     }
+}
+
+// Runs statements inside `env`, then always goes back to the old scope,
+// even if a runtime error happens in the middle.
+void Interpreter::executeBlock(const std::vector<StmtPtr>& statements,
+                               std::shared_ptr<Environment> env) {
+    struct Restore {
+        std::shared_ptr<Environment>& slot;
+        std::shared_ptr<Environment> old;
+        ~Restore() { slot = old; }
+    } restore{environment_, environment_};
+    environment_ = std::move(env);
+    for (const StmtPtr& stmt : statements) execute(*stmt);
 }
 
 // Looks at which kind of node this is and handles it.
@@ -50,10 +69,10 @@ Value Interpreter::evaluate(const Expr& expr) {
     if (auto* node = dynamic_cast<const Grouping*>(&expr)) return evaluate(*node->inner);
     if (auto* node = dynamic_cast<const Unary*>(&expr)) return evalUnary(*node);
     if (auto* node = dynamic_cast<const Binary*>(&expr)) return evalBinary(*node);
-    if (auto* node = dynamic_cast<const Variable*>(&expr)) return environment_.get(node->name);
+    if (auto* node = dynamic_cast<const Variable*>(&expr)) return environment_->get(node->name);
     if (auto* node = dynamic_cast<const Assign*>(&expr)) {
         Value value = evaluate(*node->value);
-        environment_.assign(node->name, value);
+        environment_->assign(node->name, value);
         return value;
     }
     throw RuntimeError("Unknown expression.");

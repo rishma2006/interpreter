@@ -16,7 +16,9 @@ public:
 private:
     // Statements.
     StmtPtr declaration();   // let ...;  or a statement
-    StmtPtr statement();     // print ...;  or  expression;
+    StmtPtr statement();     // print, if, { block }, or  expression;
+    StmtPtr ifStatement();   // if ( ... ) ... else ...
+    std::vector<StmtPtr> block();   // the statements inside { }
 
     // Expressions: one function per priority level, lowest priority first.
     ExprPtr expression();
