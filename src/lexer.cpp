@@ -12,7 +12,8 @@ std::vector<Token> tokenize(const std::string& src) {
         {"let", T::Let}, {"if", T::If}, {"else", T::Else}, {"while", T::While},
         {"print", T::Print}, {"true", T::True}, {"false", T::False},
         {"null", T::Null}, {"and", T::And}, {"or", T::Or},
-        {"for", T::For}, {"break", T::Break}, {"continue", T::Continue}};
+        {"for", T::For}, {"break", T::Break}, {"continue", T::Continue},
+        {"fun", T::Fun}, {"return", T::Return}};
 
     std::vector<Token> tokens;
     std::size_t i = 0;
@@ -45,6 +46,7 @@ std::vector<Token> tokenize(const std::string& src) {
             case '{': add(T::LeftBrace, 1); break;
             case '}': add(T::RightBrace, 1); break;
             case ';': add(T::Semicolon, 1); break;
+            case ',': add(T::Comma, 1); break;
             case '+': add(T::Plus, 1); break;
             case '-': add(T::Minus, 1); break;
             case '*': add(T::Star, 1); break;

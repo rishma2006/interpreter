@@ -1,4 +1,5 @@
 #include "interpreter.h"
+#include "callable.h"
 #include <cmath>
 #include <iomanip>
 #include <iostream>
@@ -23,11 +24,15 @@ std::string Interpreter::stringify(const Value& value) {
         out << std::setprecision(15) << *n;   // 7 not 7.000000, 0.3 not 0.30000000000000004
         return out.str();
     }
+    if (const auto* function = std::get_if<std::shared_ptr<Callable>>(&value))
+        return (*function)->toString();
     return std::get<std::string>(value);
 }
 
-void Interpreter::interpret(const std::vector<StmtPtr>& program) {
-    for (const StmtPtr& stmt : program) {
+void Interpreter::interpret(std::vector<StmtPtr> program) {
+    // Keep the program alive: functions defined in it may be called later.
+    programs_.push_back(std::move(program));
+    for (const StmtPtr& stmt : programs_.back()) {
         // REPL only: a top-level expression like "1 + 2" shows its value.
         auto* exprStmt = dynamic_cast<const ExprStmt*>(stmt.get());
         if (echoExpressions && exprStmt)
@@ -63,6 +68,14 @@ void Interpreter::execute(const Stmt& stmt) {
             }
             if (s->increment) evaluate(*s->increment);  // for loops: i = i + 1
         }
+    } else if (auto* s = dynamic_cast<const FunctionStmt*>(&stmt)) {
+        // Make the function and remember the scope it was created in.
+        auto function = std::make_shared<Function>(*s, environment_);
+        environment_->define(s->name.text, Value(std::shared_ptr<Callable>(function)));
+    } else if (auto* s = dynamic_cast<const ReturnStmt*>(&stmt)) {
+        Value value;                                    // "return;" gives null
+        if (s->value) value = evaluate(*s->value);
+        throw ReturnSignal{value};
     } else if (dynamic_cast<const BreakStmt*>(&stmt)) {
         throw BreakSignal{};
     } else if (dynamic_cast<const ContinueStmt*>(&stmt)) {
@@ -91,6 +104,7 @@ Value Interpreter::evaluate(const Expr& expr) {
     if (auto* node = dynamic_cast<const Grouping*>(&expr)) return evaluate(*node->inner);
     if (auto* node = dynamic_cast<const Unary*>(&expr)) return evalUnary(*node);
     if (auto* node = dynamic_cast<const Binary*>(&expr)) return evalBinary(*node);
+    if (auto* node = dynamic_cast<const Call*>(&expr)) return evalCall(*node);
     if (auto* node = dynamic_cast<const Variable*>(&expr)) return environment_->get(node->name);
     if (auto* node = dynamic_cast<const Assign*>(&expr)) {
         Value value = evaluate(*node->value);
@@ -98,6 +112,29 @@ Value Interpreter::evaluate(const Expr& expr) {
         return value;
     }
     throw RuntimeError("Unknown expression.");
+}
+
+Value Interpreter::evalCall(const Call& expr) {
+    Value callee = evaluate(*expr.callee);
+    std::vector<Value> arguments;
+    for (const ExprPtr& argument : expr.arguments) arguments.push_back(evaluate(*argument));
+
+    auto* function = std::get_if<std::shared_ptr<Callable>>(&callee);
+    if (!function) fail(expr.paren, "Can only call functions.");
+    if (arguments.size() != (*function)->arity())
+        fail(expr.paren, "Expected " + std::to_string((*function)->arity()) +
+                         " arguments but got " + std::to_string(arguments.size()) + ".");
+
+    // Stop endless recursion with an error instead of crashing.
+    struct DepthGuard {
+        int& depth;
+        explicit DepthGuard(int& d) : depth(d) { ++depth; }
+        ~DepthGuard() { --depth; }
+    } guard(callDepth_);
+    if (callDepth_ > kMaxCallDepth)
+        fail(expr.paren, "Stack overflow (too many nested calls).");
+
+    return (*function)->call(*this, arguments);
 }
 
 Value Interpreter::evalUnary(const Unary& expr) {

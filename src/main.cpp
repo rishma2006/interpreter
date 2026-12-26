@@ -20,7 +20,7 @@ static bool run(const std::string& source, Interpreter& interpreter,
         if (showTree)
             for (const StmtPtr& stmt : program) std::cout << stmt->toString() << '\n';
 
-        interpreter.interpret(program);
+        interpreter.interpret(std::move(program));
         return true;
     } catch (const RuntimeError& e) {
         std::cerr << "Runtime error, " << e.what() << '\n';

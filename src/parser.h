@@ -15,7 +15,8 @@ public:
 
 private:
     // Statements.
-    StmtPtr declaration();   // let ...;  or a statement
+    StmtPtr declaration();   // let ...;  fun ...  or a statement
+    StmtPtr functionDeclaration();   // fun name(params) { ... }
     StmtPtr statement();     // print, if, { block }, or  expression;
     StmtPtr ifStatement();   // if ( ... ) ... else ...
     StmtPtr whileStatement(); // while ( ... ) ...
@@ -33,6 +34,7 @@ private:
     ExprPtr term();     // + -
     ExprPtr factor();   // * / %
     ExprPtr unary();    // - !
+    ExprPtr call();     // f(x)
     ExprPtr primary();  // numbers, strings, names, ( )
 
     // Helpers to walk through the tokens.
@@ -47,5 +49,6 @@ private:
 
     std::vector<Token> tokens_;
     std::size_t current_ = 0;
+    int functionDepth_ = 0;   // how many functions we are inside (return needs >= 1)
     int loopDepth_ = 0;   // how many loops we are inside (break/continue need >= 1)
 };

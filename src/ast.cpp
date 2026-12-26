@@ -9,7 +9,8 @@ std::string Literal::toString() const {
         return out.str();
     }
     if (const bool* b = std::get_if<bool>(&value)) return *b ? "true" : "false";
-    return "\"" + std::get<std::string>(value) + "\"";
+    if (const std::string* text = std::get_if<std::string>(&value)) return "\"" + *text + "\"";
+    return "<function>";
 }
 
 std::string Variable::toString() const { return name.text; }
@@ -59,3 +60,21 @@ std::string WhileStmt::toString() const {
 std::string BreakStmt::toString() const { return "(break)"; }
 
 std::string ContinueStmt::toString() const { return "(continue)"; }
+
+std::string Call::toString() const {
+    std::string text = "(call " + callee->toString();
+    for (const ExprPtr& arg : arguments) text += " " + arg->toString();
+    return text + ")";
+}
+
+std::string FunctionStmt::toString() const {
+    std::string text = "(fun " + name.text + " (";
+    for (std::size_t i = 0; i < params.size(); ++i) text += (i ? " " : "") + params[i].text;
+    text += ")";
+    for (const StmtPtr& stmt : body) text += " " + stmt->toString();
+    return text + ")";
+}
+
+std::string ReturnStmt::toString() const {
+    return value ? "(return " + value->toString() + ")" : "(return)";
+}

@@ -38,8 +38,9 @@ std::vector<StmtPtr> Parser::parseProgram() {
     return program;
 }
 
-// declaration -> "let" NAME ( "=" expression )? ";" | statement
+// declaration -> "fun" function | "let" NAME ( "=" expression )? ";" | statement
 StmtPtr Parser::declaration() {
+    if (match({TokenType::Fun})) return functionDeclaration();
     if (match({TokenType::Let})) {
         Token name = consume(TokenType::Identifier, "Expect variable name.");
         ExprPtr initializer;                       // stays null for "let a;"
@@ -50,8 +51,39 @@ StmtPtr Parser::declaration() {
     return statement();
 }
 
+// function -> NAME "(" ( NAME ( "," NAME )* )? ")" block
+StmtPtr Parser::functionDeclaration() {
+    Token name = consume(TokenType::Identifier, "Expect function name.");
+    consume(TokenType::LeftParen, "Expect '(' after function name.");
+    std::vector<Token> params;
+    if (!check(TokenType::RightParen)) {
+        do {
+            if (params.size() >= 255) error(peek(), "Can't have more than 255 parameters.");
+            params.push_back(consume(TokenType::Identifier, "Expect parameter name."));
+        } while (match({TokenType::Comma}));
+    }
+    consume(TokenType::RightParen, "Expect ')' after parameters.");
+    consume(TokenType::LeftBrace, "Expect '{' before function body.");
+
+    int savedLoopDepth = loopDepth_;
+    loopDepth_ = 0;                  // "break" cannot jump out of a function
+    ++functionDepth_;
+    std::vector<StmtPtr> body = block();
+    --functionDepth_;
+    loopDepth_ = savedLoopDepth;
+    return std::make_unique<FunctionStmt>(name, std::move(params), std::move(body));
+}
+
 // statement -> print | if | while | block | expression ";"
 StmtPtr Parser::statement() {
+    if (match({TokenType::Return})) {
+        Token keyword = previous();
+        if (functionDepth_ == 0) error(keyword, "Can't return from top-level code.");
+        ExprPtr value;
+        if (!check(TokenType::Semicolon)) value = expression();
+        consume(TokenType::Semicolon, "Expect ';' after return value.");
+        return std::make_unique<ReturnStmt>(keyword, std::move(value));
+    }
     if (match({TokenType::For})) return forStatement();
     if (match({TokenType::While})) return whileStatement();
     if (match({TokenType::Break})) {
@@ -237,14 +269,31 @@ ExprPtr Parser::factor() {
     return left;
 }
 
-// unary -> ( "-" | "!" ) unary | primary
+// unary -> ( "-" | "!" ) unary | call
 ExprPtr Parser::unary() {
     if (match({TokenType::Minus, TokenType::Bang})) {
         Token op = previous();
         ExprPtr right = unary();
         return std::make_unique<Unary>(op, std::move(right));
     }
-    return primary();
+    return call();
+}
+
+// call -> primary ( "(" ( expression ( "," expression )* )? ")" )*
+ExprPtr Parser::call() {
+    ExprPtr expr = primary();
+    while (match({TokenType::LeftParen})) {          // f(1)(2) is allowed too
+        std::vector<ExprPtr> arguments;
+        if (!check(TokenType::RightParen)) {
+            do {
+                if (arguments.size() >= 255) error(peek(), "Can't have more than 255 arguments.");
+                arguments.push_back(expression());
+            } while (match({TokenType::Comma}));
+        }
+        Token paren = consume(TokenType::RightParen, "Expect ')' after arguments.");
+        expr = std::make_unique<Call>(std::move(expr), paren, std::move(arguments));
+    }
+    return expr;
 }
 
 // primary -> NUMBER | STRING | "true" | "false" | "null" | NAME | "(" expression ")"

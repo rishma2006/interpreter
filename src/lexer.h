@@ -12,7 +12,7 @@ enum class TokenType {
     Identifier, Number, String,
     // keywords
     Let, If, Else, While, Print, True, False, Null, And, Or,
-    For, Break, Continue,
+    For, Break, Continue, Fun, Return, Comma,
     End
 };
 

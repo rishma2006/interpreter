@@ -6,8 +6,10 @@
 #include <variant>
 #include <vector>
 
-// A value stored in the program: null, number, true/false, or text.
-using Value = std::variant<std::monostate, double, bool, std::string>;
+struct Callable;   // something that can be called: a function (see callable.h)
+
+// A value stored in the program: null, number, true/false, text, or a function.
+using Value = std::variant<std::monostate, double, bool, std::string, std::shared_ptr<Callable>>;
 
 // Base class of every node in the tree.
 struct Expr {
@@ -61,6 +63,16 @@ struct Assign : Expr {
     Token name;
     ExprPtr value;
     Assign(Token n, ExprPtr v) : name(std::move(n)), value(std::move(v)) {}
+    std::string toString() const override;
+};
+
+// A function call: fib(10), add(2, 3)
+struct Call : Expr {
+    ExprPtr callee;
+    Token paren;                      // the ")" token, used for error line numbers
+    std::vector<ExprPtr> arguments;
+    Call(ExprPtr c, Token p, std::vector<ExprPtr> args)
+        : callee(std::move(c)), paren(std::move(p)), arguments(std::move(args)) {}
     std::string toString() const override;
 };
 
@@ -129,5 +141,23 @@ struct BreakStmt : Stmt {
 
 // continue;  jump to the next round of the loop
 struct ContinueStmt : Stmt {
+    std::string toString() const override;
+};
+
+// fun name(params) { body }
+struct FunctionStmt : Stmt {
+    Token name;
+    std::vector<Token> params;
+    std::vector<StmtPtr> body;
+    FunctionStmt(Token n, std::vector<Token> p, std::vector<StmtPtr> b)
+        : name(std::move(n)), params(std::move(p)), body(std::move(b)) {}
+    std::string toString() const override;
+};
+
+// return value;    (value may be missing)
+struct ReturnStmt : Stmt {
+    Token keyword;
+    ExprPtr value;   // may be null
+    ReturnStmt(Token k, ExprPtr v) : keyword(std::move(k)), value(std::move(v)) {}
     std::string toString() const override;
 };
