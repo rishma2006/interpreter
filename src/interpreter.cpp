@@ -1,4 +1,5 @@
 #include "interpreter.h"
+#include "builtins.h"
 #include "callable.h"
 #include <cmath>
 #include <iomanip>
@@ -54,35 +55,7 @@ void Interpreter::defineNative(const std::string& name, std::size_t arity,
 }
 
 // Functions that exist from the start, without writing "fun".
-Interpreter::Interpreter() {
-    // len(x): number of items in a list, or characters in a string
-    defineNative("len", 1, [](const std::vector<Value>& args) -> Value {
-        if (const auto* array = std::get_if<std::shared_ptr<Array>>(&args[0]))
-            return static_cast<double>((*array)->elements.size());
-        if (const std::string* text = std::get_if<std::string>(&args[0]))
-            return static_cast<double>(text->size());
-        throw NativeError("len() needs a list or a string.");
-    });
-
-    // push(list, value): adds at the end, gives back the list
-    defineNative("push", 2, [](const std::vector<Value>& args) -> Value {
-        const auto* array = std::get_if<std::shared_ptr<Array>>(&args[0]);
-        if (!array) throw NativeError("push() needs a list as the first argument.");
-        (*array)->elements.push_back(args[1]);
-        return args[0];
-    });
-
-    // pop(list): removes the last item and gives it back
-    defineNative("pop", 1, [](const std::vector<Value>& args) -> Value {
-        const auto* array = std::get_if<std::shared_ptr<Array>>(&args[0]);
-        if (!array) throw NativeError("pop() needs a list.");
-        auto& items = (*array)->elements;
-        if (items.empty()) throw NativeError("Can't pop from an empty list.");
-        Value last = items.back();
-        items.pop_back();
-        return last;
-    });
-}
+Interpreter::Interpreter() { registerBuiltins(*this); }
 
 void Interpreter::interpret(std::vector<StmtPtr> program) {
     // Keep the program alive: functions defined in it may be called later.
