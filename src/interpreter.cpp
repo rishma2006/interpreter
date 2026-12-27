@@ -16,7 +16,25 @@ bool Interpreter::isTruthy(const Value& value) {
     return true;
 }
 
+// Text for a value inside a list: strings get quotes, lists are printed as [a, b].
+static std::string repr(const Value& value, int depth) {
+    if (const auto* array = std::get_if<std::shared_ptr<Array>>(&value)) {
+        if (depth > 20) return "[...]";                 // a list that contains itself
+        std::string text = "[";
+        const auto& items = (*array)->elements;
+        for (std::size_t i = 0; i < items.size(); ++i) {
+            if (i > 0) text += ", ";
+            text += repr(items[i], depth + 1);
+        }
+        return text + "]";
+    }
+    if (const std::string* text = std::get_if<std::string>(&value))
+        if (depth > 0) return "\"" + *text + "\"";
+    return Interpreter::stringify(value);
+}
+
 std::string Interpreter::stringify(const Value& value) {
+    if (std::holds_alternative<std::shared_ptr<Array>>(value)) return repr(value, 0);
     if (std::holds_alternative<std::monostate>(value)) return "null";
     if (const bool* b = std::get_if<bool>(&value)) return *b ? "true" : "false";
     if (const double* n = std::get_if<double>(&value)) {
@@ -27,6 +45,43 @@ std::string Interpreter::stringify(const Value& value) {
     if (const auto* function = std::get_if<std::shared_ptr<Callable>>(&value))
         return (*function)->toString();
     return std::get<std::string>(value);
+}
+
+void Interpreter::defineNative(const std::string& name, std::size_t arity,
+                               std::function<Value(const std::vector<Value>&)> body) {
+    auto native = std::make_shared<NativeFunction>(name, arity, std::move(body));
+    environment_->define(name, Value(std::shared_ptr<Callable>(native)));
+}
+
+// Functions that exist from the start, without writing "fun".
+Interpreter::Interpreter() {
+    // len(x): number of items in a list, or characters in a string
+    defineNative("len", 1, [](const std::vector<Value>& args) -> Value {
+        if (const auto* array = std::get_if<std::shared_ptr<Array>>(&args[0]))
+            return static_cast<double>((*array)->elements.size());
+        if (const std::string* text = std::get_if<std::string>(&args[0]))
+            return static_cast<double>(text->size());
+        throw NativeError("len() needs a list or a string.");
+    });
+
+    // push(list, value): adds at the end, gives back the list
+    defineNative("push", 2, [](const std::vector<Value>& args) -> Value {
+        const auto* array = std::get_if<std::shared_ptr<Array>>(&args[0]);
+        if (!array) throw NativeError("push() needs a list as the first argument.");
+        (*array)->elements.push_back(args[1]);
+        return args[0];
+    });
+
+    // pop(list): removes the last item and gives it back
+    defineNative("pop", 1, [](const std::vector<Value>& args) -> Value {
+        const auto* array = std::get_if<std::shared_ptr<Array>>(&args[0]);
+        if (!array) throw NativeError("pop() needs a list.");
+        auto& items = (*array)->elements;
+        if (items.empty()) throw NativeError("Can't pop from an empty list.");
+        Value last = items.back();
+        items.pop_back();
+        return last;
+    });
 }
 
 void Interpreter::interpret(std::vector<StmtPtr> program) {
@@ -105,6 +160,13 @@ Value Interpreter::evaluate(const Expr& expr) {
     if (auto* node = dynamic_cast<const Unary*>(&expr)) return evalUnary(*node);
     if (auto* node = dynamic_cast<const Binary*>(&expr)) return evalBinary(*node);
     if (auto* node = dynamic_cast<const Call*>(&expr)) return evalCall(*node);
+    if (auto* node = dynamic_cast<const Index*>(&expr)) return evalIndex(*node);
+    if (auto* node = dynamic_cast<const IndexAssign*>(&expr)) return evalIndexAssign(*node);
+    if (auto* node = dynamic_cast<const ArrayLiteral*>(&expr)) {
+        auto array = std::make_shared<Array>();
+        for (const ExprPtr& element : node->elements) array->elements.push_back(evaluate(*element));
+        return array;
+    }
     if (auto* node = dynamic_cast<const Variable*>(&expr)) return environment_->get(node->name);
     if (auto* node = dynamic_cast<const Assign*>(&expr)) {
         Value value = evaluate(*node->value);
@@ -134,7 +196,45 @@ Value Interpreter::evalCall(const Call& expr) {
     if (callDepth_ > kMaxCallDepth)
         fail(expr.paren, "Stack overflow (too many nested calls).");
 
-    return (*function)->call(*this, arguments);
+    try {
+        return (*function)->call(*this, arguments);
+    } catch (const NativeError& error) {
+        fail(expr.paren, error.what());                  // add the line number
+    }
+}
+
+// Checks that the index is a whole number inside 0 .. length-1.
+std::size_t Interpreter::checkIndex(const Token& bracket, const Value& index, std::size_t length) {
+    const double* number = std::get_if<double>(&index);
+    if (!number) fail(bracket, "Index must be a number.");
+    if (*number != std::floor(*number)) fail(bracket, "Index must be a whole number.");
+    if (*number < 0 || *number >= static_cast<double>(length))
+        fail(bracket, "Index " + stringify(index) + " is out of range (length " +
+                      std::to_string(length) + ").");
+    return static_cast<std::size_t>(*number);
+}
+
+Value Interpreter::evalIndex(const Index& expr) {
+    Value object = evaluate(*expr.object);
+    Value index = evaluate(*expr.index);
+    if (const auto* array = std::get_if<std::shared_ptr<Array>>(&object)) {
+        const auto& items = (*array)->elements;
+        return items[checkIndex(expr.bracket, index, items.size())];
+    }
+    if (const std::string* text = std::get_if<std::string>(&object))
+        return std::string(1, (*text)[checkIndex(expr.bracket, index, text->size())]);
+    fail(expr.bracket, "Only lists and strings can be indexed.");
+}
+
+Value Interpreter::evalIndexAssign(const IndexAssign& expr) {
+    Value object = evaluate(*expr.object);
+    Value index = evaluate(*expr.index);
+    const auto* array = std::get_if<std::shared_ptr<Array>>(&object);
+    if (!array) fail(expr.bracket, "Only lists can be changed by index.");
+    std::size_t position = checkIndex(expr.bracket, index, (*array)->elements.size());
+    Value value = evaluate(*expr.value);
+    (*array)->elements[position] = value;
+    return value;
 }
 
 Value Interpreter::evalUnary(const Unary& expr) {

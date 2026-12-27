@@ -47,6 +47,8 @@ std::vector<Token> tokenize(const std::string& src) {
             case '}': add(T::RightBrace, 1); break;
             case ';': add(T::Semicolon, 1); break;
             case ',': add(T::Comma, 1); break;
+            case '[': add(T::LeftBracket, 1); break;
+            case ']': add(T::RightBracket, 1); break;
             case '+': add(T::Plus, 1); break;
             case '-': add(T::Minus, 1); break;
             case '*': add(T::Star, 1); break;

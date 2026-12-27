@@ -197,6 +197,9 @@ ExprPtr Parser::assignment() {
         ExprPtr value = assignment();              // a = b = 3 works (right to left)
         if (auto* variable = dynamic_cast<Variable*>(expr.get()))
             return std::make_unique<Assign>(variable->name, std::move(value));
+        if (auto* index = dynamic_cast<Index*>(expr.get()))            // a[0] = value
+            return std::make_unique<IndexAssign>(std::move(index->object), index->bracket,
+                                                 std::move(index->index), std::move(value));
         error(equals, "Invalid assignment target.");
     }
     return expr;
@@ -279,24 +282,32 @@ ExprPtr Parser::unary() {
     return call();
 }
 
-// call -> primary ( "(" ( expression ( "," expression )* )? ")" )*
+// call -> primary ( "(" arguments? ")" | "[" expression "]" )*
 ExprPtr Parser::call() {
     ExprPtr expr = primary();
-    while (match({TokenType::LeftParen})) {          // f(1)(2) is allowed too
-        std::vector<ExprPtr> arguments;
-        if (!check(TokenType::RightParen)) {
-            do {
-                if (arguments.size() >= 255) error(peek(), "Can't have more than 255 arguments.");
-                arguments.push_back(expression());
-            } while (match({TokenType::Comma}));
+    while (true) {                                   // f(1)(2)  and  a[0][1]  are allowed
+        if (match({TokenType::LeftParen})) {
+            std::vector<ExprPtr> arguments;
+            if (!check(TokenType::RightParen)) {
+                do {
+                    if (arguments.size() >= 255) error(peek(), "Can't have more than 255 arguments.");
+                    arguments.push_back(expression());
+                } while (match({TokenType::Comma}));
+            }
+            Token paren = consume(TokenType::RightParen, "Expect ')' after arguments.");
+            expr = std::make_unique<Call>(std::move(expr), paren, std::move(arguments));
+        } else if (match({TokenType::LeftBracket})) {
+            ExprPtr index = expression();
+            Token bracket = consume(TokenType::RightBracket, "Expect ']' after index.");
+            expr = std::make_unique<Index>(std::move(expr), bracket, std::move(index));
+        } else {
+            break;
         }
-        Token paren = consume(TokenType::RightParen, "Expect ')' after arguments.");
-        expr = std::make_unique<Call>(std::move(expr), paren, std::move(arguments));
     }
     return expr;
 }
 
-// primary -> NUMBER | STRING | "true" | "false" | "null" | NAME | "(" expression ")"
+// primary -> NUMBER | STRING | "true" | "false" | "null" | NAME | "(" expression ")" | "[" ... "]"
 ExprPtr Parser::primary() {
     if (match({TokenType::Number}))
         return std::make_unique<Literal>(Value(std::stod(previous().text)));
@@ -306,6 +317,17 @@ ExprPtr Parser::primary() {
     if (match({TokenType::False})) return std::make_unique<Literal>(Value(false));
     if (match({TokenType::Null})) return std::make_unique<Literal>(Value(std::monostate{}));
     if (match({TokenType::Identifier})) return std::make_unique<Variable>(previous());
+
+    if (match({TokenType::LeftBracket})) {                      // [1, 2, 3]
+        std::vector<ExprPtr> elements;
+        if (!check(TokenType::RightBracket)) {
+            do {
+                elements.push_back(expression());
+            } while (match({TokenType::Comma}));
+        }
+        consume(TokenType::RightBracket, "Expect ']' after array elements.");
+        return std::make_unique<ArrayLiteral>(std::move(elements));
+    }
 
     if (match({TokenType::LeftParen})) {
         ExprPtr inner = expression();

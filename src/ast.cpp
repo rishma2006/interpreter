@@ -10,7 +10,7 @@ std::string Literal::toString() const {
     }
     if (const bool* b = std::get_if<bool>(&value)) return *b ? "true" : "false";
     if (const std::string* text = std::get_if<std::string>(&value)) return "\"" + *text + "\"";
-    return "<function>";
+    return "<object>";
 }
 
 std::string Variable::toString() const { return name.text; }
@@ -77,4 +77,18 @@ std::string FunctionStmt::toString() const {
 
 std::string ReturnStmt::toString() const {
     return value ? "(return " + value->toString() + ")" : "(return)";
+}
+
+std::string ArrayLiteral::toString() const {
+    std::string text = "(array";
+    for (const ExprPtr& element : elements) text += " " + element->toString();
+    return text + ")";
+}
+
+std::string Index::toString() const {
+    return "(index " + object->toString() + " " + index->toString() + ")";
+}
+
+std::string IndexAssign::toString() const {
+    return "(index= " + object->toString() + " " + index->toString() + " " + value->toString() + ")";
 }

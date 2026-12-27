@@ -7,9 +7,16 @@
 #include <vector>
 
 struct Callable;   // something that can be called: a function (see callable.h)
+struct Array;      // a list of values: [1, 2, 3]
 
 // A value stored in the program: null, number, true/false, text, or a function.
-using Value = std::variant<std::monostate, double, bool, std::string, std::shared_ptr<Callable>>;
+using Value = std::variant<std::monostate, double, bool, std::string,
+                          std::shared_ptr<Callable>, std::shared_ptr<Array>>;
+
+// The list itself. It is shared: "let b = a;" gives the SAME list, not a copy.
+struct Array {
+    std::vector<Value> elements;
+};
 
 // Base class of every node in the tree.
 struct Expr {
@@ -63,6 +70,34 @@ struct Assign : Expr {
     Token name;
     ExprPtr value;
     Assign(Token n, ExprPtr v) : name(std::move(n)), value(std::move(v)) {}
+    std::string toString() const override;
+};
+
+// A list: [1, 2, 3]
+struct ArrayLiteral : Expr {
+    std::vector<ExprPtr> elements;
+    explicit ArrayLiteral(std::vector<ExprPtr> e) : elements(std::move(e)) {}
+    std::string toString() const override;
+};
+
+// Reading one item: a[0]
+struct Index : Expr {
+    ExprPtr object;
+    Token bracket;      // the "]" token, used for error line numbers
+    ExprPtr index;
+    Index(ExprPtr o, Token b, ExprPtr i)
+        : object(std::move(o)), bracket(std::move(b)), index(std::move(i)) {}
+    std::string toString() const override;
+};
+
+// Changing one item: a[0] = 5
+struct IndexAssign : Expr {
+    ExprPtr object;
+    Token bracket;
+    ExprPtr index;
+    ExprPtr value;
+    IndexAssign(ExprPtr o, Token b, ExprPtr i, ExprPtr v)
+        : object(std::move(o)), bracket(std::move(b)), index(std::move(i)), value(std::move(v)) {}
     std::string toString() const override;
 };
 

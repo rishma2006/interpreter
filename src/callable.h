@@ -1,7 +1,9 @@
 #pragma once
 #include "ast.h"
 #include "environment.h"
+#include <functional>
 #include <memory>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -30,4 +32,28 @@ public:
 private:
     const FunctionStmt& declaration_;
     std::shared_ptr<Environment> closure_;
+};
+
+// A native function throws this when it gets wrong arguments.
+// The interpreter adds the line number and turns it into a runtime error.
+struct NativeError : std::runtime_error {
+    using std::runtime_error::runtime_error;
+};
+
+// A function that is written in C++ and comes built into the language: len, push, pop ...
+class NativeFunction : public Callable {
+public:
+    using Body = std::function<Value(const std::vector<Value>&)>;
+
+    NativeFunction(std::string name, std::size_t arity, Body body)
+        : name_(std::move(name)), arity_(arity), body_(std::move(body)) {}
+
+    std::size_t arity() const override { return arity_; }
+    Value call(Interpreter&, const std::vector<Value>& arguments) override { return body_(arguments); }
+    std::string toString() const override { return "<native fn " + name_ + ">"; }
+
+private:
+    std::string name_;
+    std::size_t arity_;
+    Body body_;
 };

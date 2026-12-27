@@ -1,6 +1,7 @@
 #pragma once
 #include "ast.h"
 #include "environment.h"
+#include <functional>
 #include <memory>
 #include <string>
 #include <vector>
@@ -14,6 +15,7 @@ struct ReturnSignal { Value value; };
 // Runs statements and works out the value of expressions.
 class Interpreter {
 public:
+    Interpreter();                                          // adds len, push, pop
     void interpret(std::vector<StmtPtr> program);   // run a whole program
     // Runs statements inside `env`, then goes back to the old scope.
     void executeBlock(const std::vector<StmtPtr>& statements, std::shared_ptr<Environment> env);
@@ -25,6 +27,11 @@ public:
 private:
     void execute(const Stmt& stmt);
     Value evalCall(const Call& expr);
+    Value evalIndex(const Index& expr);
+    Value evalIndexAssign(const IndexAssign& expr);
+    static std::size_t checkIndex(const Token& bracket, const Value& index, std::size_t length);
+    void defineNative(const std::string& name, std::size_t arity,
+                      std::function<Value(const std::vector<Value>&)> body);
     Value evalUnary(const Unary& expr);
     Value evalBinary(const Binary& expr);
     static bool isTruthy(const Value& value);
